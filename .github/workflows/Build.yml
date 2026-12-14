@@ -243,11 +243,19 @@ jobs:
           if [ -f "$RUNNER_TEMP/audioplayer.gd.backup" ]; then
             cp "$RUNNER_TEMP/audioplayer.gd.backup" "$PROJECT_DIR/scripts/audioplayer.gd"
           fi
+          APK_PATH="$(find "$GITHUB_WORKSPACE" -type f -name Keygen.apk -not -path '*/.gradle/*' -print -quit)"
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::Godot export completed but Keygen.apk could not be located."
+            find "$GITHUB_WORKSPACE" -type f -name '*.apk' -print
+            exit 1
+          fi
+          cp "$APK_PATH" "$GITHUB_WORKSPACE/Keygen.apk"
+          ls -lh "$GITHUB_WORKSPACE/Keygen.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Keygen-Android-APK
-          path: ${{ steps.project.outputs.dir }}/build/Keygen.apk
+          path: Keygen.apk
           if-no-files-found: error
           retention-days: 14
