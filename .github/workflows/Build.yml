@@ -145,6 +145,10 @@ jobs:
               print("No audioplayer autoload entry found; continuing with normal import.")
           p.write_text("\n".join(filtered) + "\n")
           PY
+          if [ -f "$PROJECT_DIR/scripts/audioplayer.gd" ]; then
+            cp "$PROJECT_DIR/scripts/audioplayer.gd" "$RUNNER_TEMP/audioplayer.gd.backup"
+            printf 'extends Node\n' > "$PROJECT_DIR/scripts/audioplayer.gd"
+          fi
           godot --headless --editor --path "$PROJECT_DIR" --import
           # Keep the broken audio autoload disabled during export; restore the original project file afterwards.
           test -d "$PROJECT_DIR/.godot/imported"
@@ -157,6 +161,9 @@ jobs:
           mkdir -p "$PROJECT_DIR/build"
           godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/Keygen.apk"
           cp "$RUNNER_TEMP/project.godot.backup" "$PROJECT_DIR/project.godot"
+          if [ -f "$RUNNER_TEMP/audioplayer.gd.backup" ]; then
+            cp "$RUNNER_TEMP/audioplayer.gd.backup" "$PROJECT_DIR/scripts/audioplayer.gd"
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
