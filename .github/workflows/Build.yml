@@ -32,7 +32,7 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;23.2.8568313"
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313"
           yes | sdkmanager --licenses
 
       - name: Install Godot 4.2.2
@@ -138,6 +138,26 @@ jobs:
           """
               preset_file.write_text(text)
           PY
+          # Android exports require ETC2/ASTC texture imports. This changes only
+          # the temporary extracted build copy; the source ZIP in the repository stays untouched.
+          python3 - "$PROJECT_DIR/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          start = next((i for i, line in enumerate(lines) if line.strip() == "[rendering]"), None)
+          if start is None:
+              lines.extend(["", "[rendering]", "textures/vram_compression/import_etc2_astc=true"])
+          else:
+              end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+              key = "textures/vram_compression/import_etc2_astc"
+              found = next((i for i in range(start + 1, end) if lines[i].split("=", 1)[0].strip() == key), None)
+              if found is None:
+                  lines.insert(end, key + "=true")
+              else:
+                  lines[found] = key + "=true"
+          path.write_text("\n".join(lines) + "\n")
+          PY
 
       - name: Create Android debug keystore
         run: |
@@ -168,7 +188,6 @@ jobs:
           godot --headless --editor --path "$PROJECT_DIR" --quit --verbose 2>&1 | tee "$RUNNER_TEMP/godot-scan.log"
           test -d "$PROJECT_DIR/.godot/imported"
           for source in assets/musics/isolation_keypart_cut.mp3 assets/sfx/geometry-dash-death-sound-effect.mp3 assets/sfx/level-complete-geometry-dash.mp3; do
-            remap="$PROJECT_DIR/.godot/imported/$(basename "$source")"
             if ! find "$PROJECT_DIR/.godot/imported" -maxdepth 1 -type f -name "$(basename "$source")-*" | grep -q .; then
               echo "::error::Audio import output missing for $source"
               tail -100 "$RUNNER_TEMP/godot-import.log"
@@ -211,8 +230,10 @@ jobs:
         run: |
           echo "----- export_presets.cfg -----"
           cat "$PROJECT_DIR/export_presets.cfg"
-          echo "----- ETC2/ASTC project setting -----"
+          echo "----- Android texture import setting -----"
           grep -n "import_etc2_astc" "$PROJECT_DIR/project.godot" || true
+          echo "----- Android SDK tools -----"
+          ls -l "$ANDROID_HOME/build-tools/34.0.0/apksigner"
           echo "----- Android build template files -----"
           find "$PROJECT_DIR/android/build" -maxdepth 3 -type f | head -100
           echo "----- Godot editor validation -----"
