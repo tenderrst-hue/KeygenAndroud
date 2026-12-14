@@ -224,6 +224,65 @@ jobs:
           fi
           echo "Android Gradle build template installed in res://android/build."
 
+      - name: Enable Android touch selection in original game scripts
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          python3 - "$PROJECT_DIR" <<'PY'
+          import sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          main = root / "scripts/main.gd"
+          text = main.read_text()
+          old = """\tmainwindow = get_window()
+          \tmainwindow.set_flag(Window.FLAG_NO_FOCUS, true)
+          \tmainwindow.set_flag(Window.FLAG_RESIZE_DISABLED, true)
+          \tmainwindow.set_flag(Window.FLAG_BORDERLESS, true)
+          \tmainwindow.set_flag(Window.FLAG_TRANSPARENT, true)"""
+          new = """\tmainwindow = get_window()
+          \tif OS.has_feature("android"):
+          \t\t# Android has one app surface: embed the original key windows into it.
+          \t\tget_viewport().set_embedding_subwindows(true)
+          \t\tget_viewport().set_transparent_background(false)
+          \t\tmainwindow.set_flag(Window.FLAG_NO_FOCUS, false)
+          \t\tmainwindow.set_flag(Window.FLAG_RESIZE_DISABLED, true)
+          \t\tmainwindow.set_flag(Window.FLAG_BORDERLESS, false)
+          \t\tmainwindow.set_flag(Window.FLAG_TRANSPARENT, false)
+          \telse:
+          \t\tmainwindow.set_flag(Window.FLAG_NO_FOCUS, true)
+          \t\tmainwindow.set_flag(Window.FLAG_RESIZE_DISABLED, true)
+          \t\tmainwindow.set_flag(Window.FLAG_BORDERLESS, true)
+          \t\tmainwindow.set_flag(Window.FLAG_TRANSPARENT, true)"""
+          if old not in text:
+              raise SystemExit("Could not locate original main window setup")
+          text = text.replace(old, new, 1)
+          old_loop = """\t\tvar window_instance : Window = load("res://scenes/keywindow.tscn").instantiate()
+          \t\t#if loopstep == 0:"""
+          new_loop = """\t\tvar window_instance : Window = load("res://scenes/keywindow.tscn").instantiate()
+          \t\tif OS.has_feature("android"):
+          \t\t\twindow_instance.unfocusable = false
+          \t\t#if loopstep == 0:"""
+          if old_loop not in text:
+              raise SystemExit("Could not locate original key window creation")
+          main.write_text(text.replace(old_loop, new_loop, 1))
+          key = root / "scripts/keywindow.gd"
+          text = key.read_text()
+          old = """\tif event.is_action_pressed("left_click"):
+          \t\t\tif clickable:"""
+          new = """\tvar choose_pressed := event.is_action_pressed("left_click")
+          \tif event is InputEventScreenTouch:
+          \t\tchoose_pressed = event.pressed
+          \telif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+          \t\tchoose_pressed = event.pressed
+          \tif choose_pressed:
+          \t\t\tif clickable:"""
+          if old not in text:
+              raise SystemExit("Could not locate original key selection input handler")
+          key.write_text(text.replace(old, new, 1))
+          print("Patched original main.gd and keywindow.gd for Android embedded windows and touch selection.")
+          PY
+
       - name: Diagnose Android export configuration
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
