@@ -112,7 +112,9 @@ jobs:
           version/name="1.0"
           package/unique_name="org.godotengine.keygen"
           package/name="Keygen"
-          package/signed=true
+          keystore/debug="$HOME/.android/debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
           screen/immersive_mode=true
           screen/orientation=0
           screen/support_small=true
