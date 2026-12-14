@@ -281,6 +281,30 @@ jobs:
           if old_screen not in text:
               raise SystemExit("Could not locate original screen geometry calculation")
           text = text.replace(old_screen, new_screen, 1)
+          old_portrait = '''\tif usable_screen_width > usable_screen_height: # standard landscape screen
+          \t\tkey_area.size.x = usable_screen_height # shorthen the width to screen's height
+          \t\tvar key_area_xpos = (usable_screen_width / 2) - (usable_screen_height / 2)
+          \t\tkey_area.position = Vector2i(key_area_xpos, key_area.position.y)
+          \telse:
+          \t\t# this should be the code for vertical monitor
+          \t\t# however i'm too lazy to implement it :)
+          \t\tpush_error("Portrait/vertical monitor/resolution detected. Code not implemented yet")
+          \t\tOS.alert("Portrait/vertical monitor/resolution detected. Code not implemented yet")
+          \t\tget_tree().quit()'''
+          new_portrait = '''\tif OS.has_feature("android"):
+          \t\tkey_area = usable_screen_rect
+          \telse:
+          \t\tif usable_screen_width > usable_screen_height:
+          \t\t\tkey_area.size.x = usable_screen_height
+          \t\t\tvar key_area_xpos = (usable_screen_width / 2) - (usable_screen_height / 2)
+          \t\t\tkey_area.position = Vector2i(key_area_xpos, key_area.position.y)
+          \t\telse:
+          \t\t\tpush_error("Portrait resolution is not supported on desktop.")
+          \t\t\tget_tree().quit()'''
+          if old_portrait not in text:
+              raise SystemExit("Original portrait quit branch not found")
+          text = text.replace(old_portrait, new_portrait, 1)
+          text = text.replace("if usable_screen_height < 800:", "if usable_screen_height < 800 or OS.has_feature('android'):", 1)
           main.write_text(text)
           key = root / "scripts/keywindow.gd"
           text = key.read_text()
