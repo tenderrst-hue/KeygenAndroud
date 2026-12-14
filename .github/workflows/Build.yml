@@ -74,9 +74,12 @@ jobs:
           project = Path(os.environ["PROJECT_DIR"])
           preset_file = project / "export_presets.cfg"
           text = preset_file.read_text() if preset_file.exists() else ""
-          if '[preset.1]' not in text:
-              text += """
-          [preset.1]
+          if 'name="Android"' not in text:
+              import re
+              indexes = [int(x) for x in re.findall(r'\\[preset\\.(\\d+)\\]', text)]
+              index = max(indexes, default=-1) + 1
+              text += f"""
+          [preset.{index}]
           name="Android"
           platform="Android"
           runnable=true
@@ -91,7 +94,7 @@ jobs:
           encrypt_pck=false
           encrypt_directory=false
 
-          [preset.1.options]
+          [preset.{index}.options]
           custom_template/debug=""
           custom_template/release=""
           gradle_build/use_gradle_build=false
