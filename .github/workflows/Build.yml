@@ -38,10 +38,10 @@ jobs:
       - name: Install Godot 4.2.2
         run: |
           mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/4.2.2.stable"
-          curl -L --fail             https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_linux.x86_64.zip             -o "$HOME/godot/godot.zip"
+          curl -L --fail https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_linux.x86_64.zip -o "$HOME/godot/godot.zip"
           unzip -q "$HOME/godot/godot.zip" -d "$HOME/godot"
           sudo install "$HOME/godot/Godot_v4.2.2-stable_linux.x86_64" /usr/local/bin/godot
-          curl -L --fail             https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_export_templates.tpz             -o "$HOME/godot/templates.tpz"
+          curl -L --fail https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_export_templates.tpz -o "$HOME/godot/templates.tpz"
           unzip -q "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
           cp -a "$HOME/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/4.2.2.stable/"
           godot --version
@@ -59,7 +59,7 @@ jobs:
         run: |
           PROJECT_FILE="$(find . -name project.godot -not -path './.git/*' -print -quit)"
           if [ -z "$PROJECT_FILE" ]; then
-            echo "::error::No project.godot found. Add the Godot project source to the repository root or a subfolder."
+            echo "::error::No project.godot found."
             exit 1
           fi
           echo "dir=$(dirname "$PROJECT_FILE")" >> "$GITHUB_OUTPUT"
@@ -71,18 +71,12 @@ jobs:
           python3 - <<'PY'
           import os
           from pathlib import Path
-
           project = Path(os.environ["PROJECT_DIR"])
           preset_file = project / "export_presets.cfg"
           text = preset_file.read_text() if preset_file.exists() else ""
-
-          if '[preset.1]' in text:
-              print("An export preset numbered 1 already exists; keeping the existing presets.")
-          else:
-              text += '''
-          
+          if '[preset.1]' not in text:
+              text += """
           [preset.1]
-          
           name="Android"
           platform="Android"
           runnable=true
@@ -96,9 +90,8 @@ jobs:
           encryption_exclude_filters=""
           encrypt_pck=false
           encrypt_directory=false
-          
+
           [preset.1.options]
-          
           custom_template/debug=""
           custom_template/release=""
           gradle_build/use_gradle_build=false
@@ -112,27 +105,21 @@ jobs:
           package/name="Keygen"
           package/signed=true
           screen/immersive_mode=true
-          '''
+          """
               preset_file.write_text(text)
           PY
 
       - name: Create Android debug keystore
         run: |
           mkdir -p "$HOME/.android"
-          keytool -genkeypair -v \
-            -keystore "$HOME/.android/debug.keystore" \
-            -storepass android -alias androiddebugkey -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
 
       - name: Configure Godot Android paths
         run: |
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
-          
           [resource]
-          
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/debug_keystore = "$HOME/.android/debug.keystore"
@@ -143,22 +130,26 @@ jobs:
       - name: Import project resources
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        shell: bash
         run: |
+          set -e
           rm -rf "$PROJECT_DIR/.godot"
-          godot --headless --editor --path "$PROJECT_DIR" --import --verbose
-          godot --headless --editor --path "$PROJECT_DIR" --import --verbose
+          cp "$PROJECT_DIR/project.godot" "$RUNNER_TEMP/project.godot.backup"
+          python3 - "$PROJECT_DIR/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          lines = p.read_text().splitlines()
+          filtered = [line for line in lines if "audioplayer.gd" not in line.lower()]
+          if len(filtered) == len(lines):
+              print("No audioplayer autoload entry found; continuing with normal import.")
+          p.write_text("\n".join(filtered) + "\n")
+          PY
+          godot --headless --editor --path "$PROJECT_DIR" --import
+          cp "$RUNNER_TEMP/project.godot.backup" "$PROJECT_DIR/project.godot"
+          godot --headless --editor --path "$PROJECT_DIR" --quit
           test -d "$PROJECT_DIR/.godot/imported"
-
-      - name: Check Android export setup
-        env:
-          PROJECT_DIR: ${{ steps.project.outputs.dir }}
-        run: |
-          echo "Godot export templates:"
-          find "$HOME/.local/share/godot/export_templates" -maxdepth 2 -type f -printf '%p (%s bytes)\n' | sort
-          echo "Android SDK:"
-          ls -la "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
-          echo "Project export preset:"
-          cat "$PROJECT_DIR/export_presets.cfg"
+          find "$PROJECT_DIR/.godot/imported" -type f | head -30
 
       - name: Export Android APK
         env:
