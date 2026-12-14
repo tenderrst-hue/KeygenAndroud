@@ -177,8 +177,14 @@ jobs:
           try:
               start = next(i for i, line in enumerate(filtered) if line.strip() == "[rendering]")
               end = next((i for i in range(start + 1, len(filtered)) if filtered[i].startswith("[")), len(filtered))
-              if not any("textures/vram_compression/import_etc2_astc" in line for line in filtered[start:end]):
-                  filtered.insert(end, "textures/vram_compression/import_etc2_astc=true")
+              key = "textures/vram_compression/import_etc2_astc="
+              existing = [i for i in range(start + 1, end) if filtered[i].strip().startswith(key)]
+              if existing:
+                  filtered[existing[0]] = key + "true"
+                  for i in reversed(existing[1:]):
+                      del filtered[i]
+              else:
+                  filtered.insert(end, key + "true")
           except StopIteration:
               filtered.extend(["", "[rendering]", "textures/vram_compression/import_etc2_astc=true"])
           p.write_text("\n".join(filtered) + "\n")
