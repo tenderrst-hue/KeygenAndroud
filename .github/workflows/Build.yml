@@ -1,0 +1,140 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**'
+      - '.github/workflows/Build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313"
+          yes | sdkmanager --licenses
+
+      - name: Install Godot 4.2.2
+        run: |
+          mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/4.2.2.stable"
+          curl -L --fail             https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_linux.x86_64.zip             -o "$HOME/godot/godot.zip"
+          unzip -q "$HOME/godot/godot.zip" -d "$HOME/godot"
+          sudo install "$HOME/godot/Godot_v4.2.2-stable_linux.x86_64" /usr/local/bin/godot
+          curl -L --fail             https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_export_templates.tpz             -o "$HOME/godot/templates.tpz"
+          unzip -q "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
+          cp -a "$HOME/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/4.2.2.stable/"
+          godot --version
+
+      - name: Locate Godot project
+        id: project
+        shell: bash
+        run: |
+          PROJECT_FILE="$(find . -name project.godot -not -path './.git/*' -print -quit)"
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "::error::No project.godot found. Add the Godot project source to the repository root or a subfolder."
+            exit 1
+          fi
+          echo "dir=$(dirname "$PROJECT_FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Android export preset
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          project = Path(os.environ["PROJECT_DIR"])
+          preset_file = project / "export_presets.cfg"
+          text = preset_file.read_text() if preset_file.exists() else ""
+
+          if '[preset.1]' in text:
+              print("An export preset numbered 1 already exists; keeping the existing presets.")
+          else:
+              text += '''
+          
+          [preset.1]
+          
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/Keygen.apk"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+          
+          [preset.1.options]
+          
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          version/code=1
+          version/name="1.0"
+          package/unique_name="org.godotengine.keygen"
+          package/name="Keygen"
+          package/signed=true
+          screen/immersive_mode=true
+          '''
+              preset_file.write_text(text)
+          PY
+
+      - name: Configure Godot Android paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          
+          [resource]
+          
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+      - name: Import project resources
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        run: godot --headless --editor --path "$PROJECT_DIR" --import
+
+      - name: Export Android APK
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        run: |
+          mkdir -p "$PROJECT_DIR/build"
+          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/Keygen.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Keygen-Android-APK
+          path: ${{ steps.project.outputs.dir }}/build/Keygen.apk
+          if-no-files-found: error
+          retention-days: 14
