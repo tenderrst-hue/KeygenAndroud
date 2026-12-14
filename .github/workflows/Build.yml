@@ -114,6 +114,25 @@ jobs:
           package/name="Keygen"
           package/signed=true
           screen/immersive_mode=true
+          screen/orientation=0
+          screen/support_small=true
+          screen/support_normal=true
+          screen/support_large=true
+          screen/support_xlarge=true
+          permissions/internet=true
+          permissions/access_network_state=true
+          permissions/vibrate=false
+          permissions/record_audio=false
+          permissions/modify_audio_settings=false
+          permissions/access_fine_location=false
+          permissions/access_coarse_location=false
+          permissions/camera=false
+          permissions/read_external_storage=false
+          permissions/write_external_storage=false
+          permissions/manage_external_storage=false
+          version/minor=0
+          version/patch=0
+          version/build=0
           """
               preset_file.write_text(text)
           PY
