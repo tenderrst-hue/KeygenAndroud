@@ -143,14 +143,29 @@ jobs:
       - name: Import project resources
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
-        run: godot --headless --editor --path "$PROJECT_DIR" --import
+        run: |
+          rm -rf "$PROJECT_DIR/.godot"
+          godot --headless --editor --path "$PROJECT_DIR" --import --verbose
+          godot --headless --editor --path "$PROJECT_DIR" --import --verbose
+          test -d "$PROJECT_DIR/.godot/imported"
+
+      - name: Check Android export setup
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        run: |
+          echo "Godot export templates:"
+          find "$HOME/.local/share/godot/export_templates" -maxdepth 2 -type f -printf '%p (%s bytes)\n' | sort
+          echo "Android SDK:"
+          ls -la "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          echo "Project export preset:"
+          cat "$PROJECT_DIR/export_presets.cfg"
 
       - name: Export Android APK
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
         run: |
           mkdir -p "$PROJECT_DIR/build"
-          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/Keygen.apk"
+          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/Keygen.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
