@@ -173,6 +173,14 @@ jobs:
           filtered = [line for line in lines if "audioplayer.gd" not in line.lower()]
           if len(filtered) == len(lines):
               print("No audioplayer autoload entry found; continuing with normal import.")
+          # Android export requires ETC2/ASTC texture import to be enabled.
+          try:
+              start = next(i for i, line in enumerate(filtered) if line.strip() == "[rendering]")
+              end = next((i for i in range(start + 1, len(filtered)) if filtered[i].startswith("[")), len(filtered))
+              if not any("textures/vram_compression/import_etc2_astc" in line for line in filtered[start:end]):
+                  filtered.insert(end, "textures/vram_compression/import_etc2_astc=true")
+          except StopIteration:
+              filtered.extend(["", "[rendering]", "textures/vram_compression/import_etc2_astc=true"])
           p.write_text("\n".join(filtered) + "\n")
           PY
           if [ -f "$PROJECT_DIR/scripts/audioplayer.gd" ]; then
