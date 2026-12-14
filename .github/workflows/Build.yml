@@ -196,6 +196,13 @@ jobs:
           test -d "$PROJECT_DIR/.godot/imported"
           find "$PROJECT_DIR/.godot/imported" -type f | head -30
 
+      - name: Install project Android build template
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        run: |
+          godot --headless --editor --path "$PROJECT_DIR" --install-android-build-template
+          test -f "$PROJECT_DIR/android/build/AndroidManifest.xml" || find "$PROJECT_DIR/android" -maxdepth 3 -type f | head -40
+
       - name: Diagnose Android export configuration
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
