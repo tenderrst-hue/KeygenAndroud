@@ -201,7 +201,7 @@ jobs:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
         run: |
           set -euxo pipefail
-          timeout 180s godot --headless --editor --path "$PROJECT_DIR" --install-android-build-template --quit
+          timeout 180s godot --headless --path "$PROJECT_DIR" --install-android-build-template
           if [ ! -f "$PROJECT_DIR/android/build/AndroidManifest.xml" ]; then
             echo "::error::Godot did not create the Android build template at the expected path."
             find "$PROJECT_DIR/android" -maxdepth 4 -type f -print 2>/dev/null | head -80 || true
