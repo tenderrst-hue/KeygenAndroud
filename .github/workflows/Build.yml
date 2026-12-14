@@ -211,8 +211,8 @@ jobs:
           fi
           mkdir -p "$PROJECT_DIR/android"
           unzip -oq "$SOURCE_ZIP" -d "$PROJECT_DIR/android"
-          if [ ! -f "$PROJECT_DIR/android/build/AndroidManifest.xml" ]; then
-            echo "::error::Android template archive did not contain android/build/AndroidManifest.xml."
+          if [ ! -f "$PROJECT_DIR/android/AndroidManifest.xml" ]; then
+            echo "::error::Android template archive did not contain AndroidManifest.xml at its root."
             find "$PROJECT_DIR/android" -maxdepth 4 -type f -print | head -100
             exit 1
           fi
