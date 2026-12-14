@@ -164,10 +164,22 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf "$PROJECT_DIR/.godot"
-          godot --headless --editor --path "$PROJECT_DIR" --import
+          godot --headless --editor --path "$PROJECT_DIR" --import --verbose 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          godot --headless --editor --path "$PROJECT_DIR" --quit --verbose 2>&1 | tee "$RUNNER_TEMP/godot-scan.log"
           test -d "$PROJECT_DIR/.godot/imported"
-          echo "Original project resources imported without modifying scripts or project.godot."
-          find "$PROJECT_DIR/.godot/imported" -type f | head -30
+          for source in assets/musics/isolation_keypart_cut.mp3 assets/sfx/geometry-dash-death-sound-effect.mp3 assets/sfx/level-complete-geometry-dash.mp3; do
+            remap="$PROJECT_DIR/.godot/imported/$(basename "$source")"
+            if ! find "$PROJECT_DIR/.godot/imported" -maxdepth 1 -type f -name "$(basename "$source")-*" | grep -q .; then
+              echo "::error::Audio import output missing for $source"
+              tail -100 "$RUNNER_TEMP/godot-import.log"
+              exit 1
+            fi
+          done
+          if grep -E "SCRIPT ERROR:|Failed loading resource: res://assets/(musics|sfx)/" "$RUNNER_TEMP/godot-scan.log"; then
+            echo "::error::Original audio resources failed to load after import."
+            exit 1
+          fi
+          echo "Original scripts and all three audio resources imported successfully."
 
       - name: Install project Android build template
         env:
