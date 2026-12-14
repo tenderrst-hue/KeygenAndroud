@@ -46,6 +46,13 @@ jobs:
           cp -a "$HOME/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/4.2.2.stable/"
           godot --version
 
+      - name: Extract Godot source archive
+        run: |
+          if [ -f "limbo-godot-1.2.0.zip" ]; then
+            mkdir -p godot-source
+            unzip -q "limbo-godot-1.2.0.zip" -d godot-source
+          fi
+
       - name: Locate Godot project
         id: project
         shell: bash
