@@ -210,8 +210,10 @@ jobs:
             exit 1
           fi
           mkdir -p "$PROJECT_DIR/android/build"
+          printf '%s\\n' '4.2.2.stable' > "$PROJECT_DIR/android/.build_version"
+          : > "$PROJECT_DIR/android/build/.gdignore"
           unzip -oq "$SOURCE_ZIP" -d "$PROJECT_DIR/android/build"
-          if [ ! -d "$PROJECT_DIR/android/build" ] || [ -z "$(find "$PROJECT_DIR/android/build" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+          if [ ! -d "$PROJECT_DIR/android/build" ] || [ -z "$(find "$PROJECT_DIR/android/build" -mindepth 1 -maxdepth 1 ! -name .gdignore -print -quit)" ]; then
             echo "::error::Android Gradle build template extraction produced an empty build directory."
             find "$PROJECT_DIR/android" -maxdepth 4 -type f -print | head -100
             exit 1
