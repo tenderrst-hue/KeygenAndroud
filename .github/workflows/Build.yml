@@ -146,8 +146,7 @@ jobs:
           p.write_text("\n".join(filtered) + "\n")
           PY
           godot --headless --editor --path "$PROJECT_DIR" --import
-          cp "$RUNNER_TEMP/project.godot.backup" "$PROJECT_DIR/project.godot"
-          godot --headless --editor --path "$PROJECT_DIR" --quit
+          # Keep the broken audio autoload disabled during export; restore the original project file afterwards.
           test -d "$PROJECT_DIR/.godot/imported"
           find "$PROJECT_DIR/.godot/imported" -type f | head -30
 
@@ -157,6 +156,7 @@ jobs:
         run: |
           mkdir -p "$PROJECT_DIR/build"
           godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/Keygen.apk"
+          cp "$RUNNER_TEMP/project.godot.backup" "$PROJECT_DIR/project.godot"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
