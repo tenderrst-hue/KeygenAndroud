@@ -265,7 +265,23 @@ jobs:
           \t\t#if loopstep == 0:"""
           if old_loop not in text:
               raise SystemExit("Could not locate original key window creation")
-          main.write_text(text.replace(old_loop, new_loop, 1))
+          text = text.replace(old_loop, new_loop, 1)
+          old_screen = """\tvar primaryscreenindex = DisplayServer.get_primary_screen()
+          \tvar usable_screen_rect = DisplayServer.screen_get_usable_rect(primaryscreenindex)"""
+          new_screen = """\tvar usable_screen_rect: Rect2i
+          \tif OS.has_feature("android"):
+          \t\t# Use the full app viewport: the original 150x150 desktop window clips embedded key windows on phones.
+          \t\tmainwindow.set_mode(Window.MODE_FULLSCREEN)
+          \t\tawait get_tree().process_frame
+          \t\tvar viewport_size := get_viewport().get_visible_rect().size
+          \t\tusable_screen_rect = Rect2i(Vector2i.ZERO, Vector2i(viewport_size))
+          \telse:
+          \t\tvar primaryscreenindex = DisplayServer.get_primary_screen()
+          \t\tusable_screen_rect = DisplayServer.screen_get_usable_rect(primaryscreenindex)"""
+          if old_screen not in text:
+              raise SystemExit("Could not locate original screen geometry calculation")
+          text = text.replace(old_screen, new_screen, 1)
+          main.write_text(text)
           key = root / "scripts/keywindow.gd"
           text = key.read_text()
           old = """\tif event.is_action_pressed("left_click"):
