@@ -200,8 +200,14 @@ jobs:
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
         run: |
-          godot --headless --editor --path "$PROJECT_DIR" --install-android-build-template
-          test -f "$PROJECT_DIR/android/build/AndroidManifest.xml" || find "$PROJECT_DIR/android" -maxdepth 3 -type f | head -40
+          set -euxo pipefail
+          timeout 180s godot --headless --editor --path "$PROJECT_DIR" --install-android-build-template --quit
+          if [ ! -f "$PROJECT_DIR/android/build/AndroidManifest.xml" ]; then
+            echo "::error::Godot did not create the Android build template at the expected path."
+            find "$PROJECT_DIR/android" -maxdepth 4 -type f -print 2>/dev/null | head -80 || true
+            exit 1
+          fi
+          echo "Android build template installed successfully."
 
       - name: Diagnose Android export configuration
         env:
