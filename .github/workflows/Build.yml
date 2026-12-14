@@ -75,8 +75,14 @@ jobs:
           preset_file = project / "export_presets.cfg"
           text = preset_file.read_text() if preset_file.exists() else ""
           if 'name="Android"' not in text:
-              import re
-              indexes = [int(x) for x in re.findall(r'\\[preset\\.(\\d+)\\]', text)]
+              indexes = []
+              for line in text.splitlines():
+                  line = line.strip()
+                  if line.startswith("[preset.") and line.endswith("]"):
+                      try:
+                          indexes.append(int(line[len("[preset."):-1]))
+                      except ValueError:
+                          pass
               index = max(indexes, default=-1) + 1
               text += f"""
           [preset.{index}]
