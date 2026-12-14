@@ -199,15 +199,24 @@ jobs:
       - name: Install project Android build template
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        shell: bash
         run: |
           set -euxo pipefail
-          timeout 60s godot --headless --editor --path "$PROJECT_DIR" --install-android-build-template --quit-after 2
-          if [ ! -f "$PROJECT_DIR/android/build/AndroidManifest.xml" ]; then
-            echo "::error::Godot did not create the Android build template at the expected path."
-            find "$PROJECT_DIR/android" -maxdepth 4 -type f -print 2>/dev/null | head -80 || true
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.2.2.stable"
+          SOURCE_ZIP="$(find "$TEMPLATE_DIR" -maxdepth 2 -type f -name 'android_source.zip' -print -quit)"
+          if [ -z "$SOURCE_ZIP" ]; then
+            echo "::error::android_source.zip was not found in the installed Godot export templates."
+            find "$TEMPLATE_DIR" -maxdepth 2 -type f -print | head -100
             exit 1
           fi
-          echo "Android build template installed successfully."
+          mkdir -p "$PROJECT_DIR/android"
+          unzip -oq "$SOURCE_ZIP" -d "$PROJECT_DIR/android"
+          if [ ! -f "$PROJECT_DIR/android/build/AndroidManifest.xml" ]; then
+            echo "::error::Android template archive did not contain android/build/AndroidManifest.xml."
+            find "$PROJECT_DIR/android" -maxdepth 4 -type f -print | head -100
+            exit 1
+          fi
+          echo "Android build template installed from $SOURCE_ZIP."
 
       - name: Diagnose Android export configuration
         env:
