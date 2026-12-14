@@ -157,43 +157,16 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import project resources
+      - name: Import original project resources
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           rm -rf "$PROJECT_DIR/.godot"
-          cp "$PROJECT_DIR/project.godot" "$RUNNER_TEMP/project.godot.backup"
-          python3 - "$PROJECT_DIR/project.godot" <<'PY'
-          import sys
-          from pathlib import Path
-          p = Path(sys.argv[1])
-          lines = p.read_text().splitlines()
-          filtered = [line for line in lines if "audioplayer.gd" not in line.lower()]
-          if len(filtered) == len(lines):
-              print("No audioplayer autoload entry found; continuing with normal import.")
-          try:
-              start = next(i for i, line in enumerate(filtered) if line.strip() == "[rendering]")
-              end = next((i for i in range(start + 1, len(filtered)) if filtered[i].startswith("[")), len(filtered))
-              key = "textures/vram_compression/import_etc2_astc="
-              existing = [i for i in range(start + 1, end) if filtered[i].strip().startswith(key)]
-              if existing:
-                  filtered[existing[0]] = key + "true"
-                  for i in reversed(existing[1:]):
-                      del filtered[i]
-              else:
-                  filtered.insert(end, key + "true")
-          except StopIteration:
-              filtered.extend(["", "[rendering]", "textures/vram_compression/import_etc2_astc=true"])
-          p.write_text("\n".join(filtered) + "\n")
-          PY
-          if [ -f "$PROJECT_DIR/scripts/audioplayer.gd" ]; then
-            cp "$PROJECT_DIR/scripts/audioplayer.gd" "$RUNNER_TEMP/audioplayer.gd.backup"
-            printf 'extends Node\n' > "$PROJECT_DIR/scripts/audioplayer.gd"
-          fi
           godot --headless --editor --path "$PROJECT_DIR" --import
           test -d "$PROJECT_DIR/.godot/imported"
+          echo "Original project resources imported without modifying scripts or project.godot."
           find "$PROJECT_DIR/.godot/imported" -type f | head -30
 
       - name: Install project Android build template
@@ -239,10 +212,6 @@ jobs:
         run: |
           mkdir -p "$PROJECT_DIR/build"
           godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/Keygen.apk"
-          cp "$RUNNER_TEMP/project.godot.backup" "$PROJECT_DIR/project.godot"
-          if [ -f "$RUNNER_TEMP/audioplayer.gd.backup" ]; then
-            cp "$RUNNER_TEMP/audioplayer.gd.backup" "$PROJECT_DIR/scripts/audioplayer.gd"
-          fi
           APK_PATH="$(find "$GITHUB_WORKSPACE" -type f -name Keygen.apk -not -path '*/.gradle/*' -print -quit)"
           if [ -z "$APK_PATH" ]; then
             echo "::error::Godot export completed but Keygen.apk could not be located."
