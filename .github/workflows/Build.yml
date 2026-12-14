@@ -210,7 +210,7 @@ jobs:
             exit 1
           fi
           mkdir -p "$PROJECT_DIR/android/build"
-          printf '%s\\n' '4.2.2.stable' > "$PROJECT_DIR/android/.build_version"
+          printf '%s' '4.2.2.stable' > "$PROJECT_DIR/android/.build_version"
           : > "$PROJECT_DIR/android/build/.gdignore"
           unzip -oq "$SOURCE_ZIP" -d "$PROJECT_DIR/android/build"
           if [ ! -d "$PROJECT_DIR/android/build" ] || [ -z "$(find "$PROJECT_DIR/android/build" -mindepth 1 -maxdepth 1 ! -name .gdignore -print -quit)" ]; then
