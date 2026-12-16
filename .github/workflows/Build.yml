@@ -509,9 +509,24 @@ jobs:
           print("Android activity now supports portrait mode and PiP.")
           PY
           echo "----- Patched Android manifest -----"
-          grep -nE 'screenOrientation|resizeableActivity|supportsPictureInPicture' "$MANIFEST"
+          echo "----- Patched Android manifest -----"
+          cat "$MANIFEST"
           echo "----- PiP activity hooks -----"
-          grep -nE 'onUserLeaveHint|enterPictureInPictureMode|setAutoEnterEnabled' "$ACTIVITY"
+          cat "$ACTIVITY"
+          python3 - "$MANIFEST" "$ACTIVITY" <<'PY'
+          import sys
+          from pathlib import Path
+          manifest, activity = map(Path, sys.argv[1:])
+          m = manifest.read_text()
+          j = activity.read_text()
+          required_manifest = ['android:screenOrientation="portrait"', 'android:resizeableActivity="true"', 'android:supportsPictureInPicture="true"']
+          missing = [x for x in required_manifest if x not in m]
+          required_java = ['onUserLeaveHint', 'enterPictureInPictureMode', 'setAutoEnterEnabled']
+          missing_java = [x for x in required_java if x not in j]
+          if missing or missing_java:
+              raise SystemExit(f"PiP setup incomplete: manifest={missing}, activity={missing_java}")
+          print("PiP manifest and Android activity verified.")
+          PY
 
       - name: Recompile all Android-patched scripts and reload all scenes
         env:
