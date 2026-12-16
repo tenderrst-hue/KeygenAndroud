@@ -383,6 +383,11 @@ jobs:
               raise SystemExit("Original portrait quit branch not found")
           text = text.replace(old_portrait, new_portrait, 1)
           text = text.replace("if usable_screen_height < 800:", "if usable_screen_height < 800 or OS.has_feature('android'):", 1)
+          old_min = "minf(110.0, float(key_area.size.x) / 2.4, float(key_area.size.y) / 4.6)"
+          new_min = "minf(minf(110.0, float(key_area.size.x) / 2.4), float(key_area.size.y) / 4.6)"
+          if old_min not in text:
+              raise SystemExit("Could not locate Android adaptive window size calculation")
+          text = text.replace(old_min, new_min, 1)
           old_size = """\tif small_height_resolution:
           \t\twindowsize = 110"""
           new_size = """\tif small_height_resolution:
@@ -425,7 +430,7 @@ jobs:
           text = key.read_text()
           old = """\tif event.is_action_pressed("left_click"):
           \t\t\tif clickable:"""
-          new = """\tvar choose_pressed := event.is_action_pressed("left_click")
+          new = """\tvar choose_pressed: bool = event.is_action_pressed("left_click")
           \tif event is InputEventScreenTouch:
           \t\tchoose_pressed = event.pressed
           \telif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
