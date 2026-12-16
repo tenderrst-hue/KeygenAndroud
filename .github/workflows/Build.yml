@@ -383,18 +383,13 @@ jobs:
               raise SystemExit("Original portrait quit branch not found")
           text = text.replace(old_portrait, new_portrait, 1)
           text = text.replace("if usable_screen_height < 800:", "if usable_screen_height < 800 or OS.has_feature('android'):", 1)
-          old_min = "minf(110.0, float(key_area.size.x) / 2.4, float(key_area.size.y) / 4.6)"
-          new_min = "minf(minf(110.0, float(key_area.size.x) / 2.4), float(key_area.size.y) / 4.6)"
-          if old_min not in text:
-              raise SystemExit("Could not locate Android adaptive window size calculation")
-          text = text.replace(old_min, new_min, 1)
           old_size = """\tif small_height_resolution:
           \t\twindowsize = 110"""
           new_size = """\tif small_height_resolution:
           \t\twindowsize = 110
           \tif OS.has_feature("android"):
           \t\t# Fit the original 2x4 key grid into the expanded phone viewport.
-          \t\twindowsize = maxi(32, floori(minf(110.0, float(key_area.size.x) / 2.4, float(key_area.size.y) / 4.6)))
+          \t\twindowsize = maxi(32, floori(minf(minf(110.0, float(key_area.size.x) / 2.4), float(key_area.size.y) / 4.6)))
           \t\tmargin = maxi(4, roundi(float(windowsize) * 0.12))"""
           if old_size not in text:
               raise SystemExit("Could not locate original small-height window sizing")
