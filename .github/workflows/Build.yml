@@ -404,7 +404,11 @@ jobs:
           \t\tspawn_ypos = key_area.position.y + roundi((float(key_area.size.y) - float(windowsize * 4 + margin * 3)) / 2.0)""", 1)
           text = text.replace("window_instance.update_key_size(Vector2(110, 110))", "window_instance.update_key_size(Vector2(windowsize, windowsize))", 1)
           text = text.replace("var ymargin = roundi(margin * 1.5)\n\t\t\t\tif small_height_resolution: ymargin = roundi(margin * 1.1)", "var ymargin = roundi(margin * 1.5)\n\t\t\t\tif small_height_resolution: ymargin = roundi(margin * 1.1)\n\t\t\t\tif OS.has_feature('android'): ymargin = margin", 1)
-          text = text.replace("spawn_xpos = key_area.position.x + (key_area.size.x / 2) - windowsize - margin # reset", "spawn_xpos = key_area.position.x + (key_area.size.x / 2) - windowsize - margin # reset\n\t\t\t\t\tif OS.has_feature('android'):\n\t\t\t\t\t\tspawn_xpos = key_area.position.x + roundi((float(key_area.size.x) - float(windowsize * 2 + margin)) / 2.0)", 1)
+          old_reset = "\t\t\t\tspawn_xpos = key_area.position.x + (key_area.size.x / 2) - windowsize - margin # reset"
+          new_reset = old_reset + "\n\t\t\t\tif OS.has_feature('android'):\n\t\t\t\t\tspawn_xpos = key_area.position.x + roundi((float(key_area.size.x) - float(windowsize * 2 + margin)) / 2.0)"
+          if old_reset not in text:
+              raise SystemExit("Could not locate original row reset position")
+          text = text.replace(old_reset, new_reset, 1)
           old_loop = """\t\tvar window_instance : Window = load("res://scenes/keywindow.tscn").instantiate()
           \t\t#if loopstep == 0:"""
           new_loop = """\t\tvar window_instance : Window = load("res://scenes/keywindow.tscn").instantiate()
@@ -433,6 +437,64 @@ jobs:
           key.write_text(text.replace(old, new, 1))
           print("Adapted original main.gd and keywindow.gd; no original gameplay scripts were replaced.")
           PY
+
+      - name: Recompile all Android-patched scripts and reload all scenes
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$PROJECT_DIR/.ci_validate_patched.gd" <<'GD'
+          extends SceneTree
+          func _initialize() -> void:
+              var script_paths: Array[String] = []
+              var scene_paths: Array[String] = []
+              _collect("res://scripts", ".gd", script_paths)
+              _collect("res://scenes", ".tscn", scene_paths)
+              script_paths.sort()
+              scene_paths.sort()
+              var failures := 0
+              for path in script_paths:
+                  if load(path) == null:
+                      push_error("PATCHED_SCRIPT_FAILED: " + path)
+                      failures += 1
+                  else:
+                      print("PATCHED_SCRIPT_OK: " + path)
+              for path in scene_paths:
+                  if load(path) == null:
+                      push_error("PATCHED_SCENE_FAILED: " + path)
+                      failures += 1
+                  else:
+                      print("PATCHED_SCENE_OK: " + path)
+              if failures == 0:
+                  print("PATCHED_PROJECT_VALID: %d scripts, %d scenes" % [script_paths.size(), scene_paths.size()])
+                  quit(0)
+              else:
+                  push_error("Patched project validation failed: %d errors" % failures)
+                  quit(1)
+          func _collect(path: String, extension: String, output: Array[String]) -> void:
+              var directory := DirAccess.open(path)
+              if directory == null:
+                  push_error("Cannot open: " + path)
+                  return
+              directory.list_dir_begin()
+              var entry := directory.get_next()
+              while entry != "":
+                  var full_path := path.path_join(entry)
+                  if directory.current_is_dir():
+                      _collect(full_path, extension, output)
+                  elif entry.ends_with(extension):
+                      output.append(full_path)
+                  entry = directory.get_next()
+              directory.list_dir_end()
+          GD
+          godot --headless --path "$PROJECT_DIR" --script res://.ci_validate_patched.gd --verbose 2>&1 | tee "$RUNNER_TEMP/patched-project-validation.log"
+          grep -q "PATCHED_PROJECT_VALID:" "$RUNNER_TEMP/patched-project-validation.log"
+          if grep -E "SCRIPT ERROR:|PATCHED_SCRIPT_FAILED:|PATCHED_SCENE_FAILED:" "$RUNNER_TEMP/patched-project-validation.log"; then
+            echo "::error::An Android-patched script or scene failed validation."
+            exit 1
+          fi
+          rm "$PROJECT_DIR/.ci_validate_patched.gd"
 
       - name: Diagnose Android export configuration
         env:
