@@ -394,22 +394,14 @@ jobs:
           if old_size not in text:
               raise SystemExit("Could not locate original small-height window sizing")
           text = text.replace(old_size, new_size, 1)
-          old_spawn = """\tvar spawn_xpos = key_area.position.x + (key_area.size.x / 2) - windowsize - margin
-          \tvar spawn_ypos = key_area.size.y / 8
-          
-          \tif small_height_resolution:
+          anchor = """\tif small_height_resolution:
           \t\tspawn_ypos = roundi((usable_screen_height - (windowsize * 4 + margin * 3)) / 2)"""
-          new_spawn = """\tvar spawn_xpos = key_area.position.x + (key_area.size.x / 2) - windowsize - margin
-          \tvar spawn_ypos = key_area.size.y / 8
-          
-          \tif small_height_resolution:
-          \t\tspawn_ypos = roundi((usable_screen_height - (windowsize * 4 + margin * 3)) / 2)
+          if anchor not in text:
+              raise SystemExit("Could not locate original small-height spawn calculation")
+          text = text.replace(anchor, anchor + """
           \tif OS.has_feature("android"):
           \t\tspawn_xpos = key_area.position.x + roundi((float(key_area.size.x) - float(windowsize * 2 + margin)) / 2.0)
-          \t\tspawn_ypos = key_area.position.y + roundi((float(key_area.size.y) - float(windowsize * 4 + margin * 3)) / 2.0)"""
-          if old_spawn not in text:
-              raise SystemExit("Could not locate original key grid spawn positions")
-          text = text.replace(old_spawn, new_spawn, 1)
+          \t\tspawn_ypos = key_area.position.y + roundi((float(key_area.size.y) - float(windowsize * 4 + margin * 3)) / 2.0)""", 1)
           text = text.replace("window_instance.update_key_size(Vector2(110, 110))", "window_instance.update_key_size(Vector2(windowsize, windowsize))", 1)
           text = text.replace("var ymargin = roundi(margin * 1.5)\n\t\t\t\tif small_height_resolution: ymargin = roundi(margin * 1.1)", "var ymargin = roundi(margin * 1.5)\n\t\t\t\tif small_height_resolution: ymargin = roundi(margin * 1.1)\n\t\t\t\tif OS.has_feature('android'): ymargin = margin", 1)
           text = text.replace("spawn_xpos = key_area.position.x + (key_area.size.x / 2) - windowsize - margin # reset", "spawn_xpos = key_area.position.x + (key_area.size.x / 2) - windowsize - margin # reset\n\t\t\t\t\tif OS.has_feature('android'):\n\t\t\t\t\t\tspawn_xpos = key_area.position.x + roundi((float(key_area.size.x) - float(windowsize * 2 + margin)) / 2.0)", 1)
