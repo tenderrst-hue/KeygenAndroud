@@ -459,7 +459,7 @@ jobs:
           marker = 'android:resizeableActivity="true"'
           if marker not in m:
               raise SystemExit("Could not enable resizable Android activity")
-          m = m.replace(marker, marker + '\\n            android:supportsPictureInPicture="true"', 1)
+          m = m.replace(marker, marker + '\n            android:supportsPictureInPicture="true"', 1)
           manifest.write_text(m)
           java = """package com.godot.game;
 
