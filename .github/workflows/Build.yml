@@ -454,12 +454,20 @@ jobs:
           from pathlib import Path
           manifest, activity, preset = map(Path, sys.argv[1:])
           m = manifest.read_text()
-          m = m.replace('android:screenOrientation="landscape"', 'android:screenOrientation="portrait"')
-          m = m.replace('android:resizeableActivity="false"', 'android:resizeableActivity="true"')
-          marker = 'android:resizeableActivity="true"'
-          if marker not in m:
-              raise SystemExit("Could not enable resizable Android activity")
-          m = m.replace(marker, marker + '\n            android:supportsPictureInPicture="true"', 1)
+          import re
+          activity_tag = re.search(r'<activity\b[^>]*>', m, re.S)
+          if not activity_tag:
+              raise SystemExit("No Android activity element found in export manifest")
+          tag = activity_tag.group(0)
+          tag = re.sub(r'android:screenOrientation="[^"]+"', 'android:screenOrientation="portrait"', tag)
+          if 'android:screenOrientation=' not in tag:
+              tag = tag[:-1] + ' android:screenOrientation="portrait">'
+          tag = re.sub(r'android:resizeableActivity="[^"]+"', 'android:resizeableActivity="true"', tag)
+          if 'android:resizeableActivity=' not in tag:
+              tag = tag[:-1] + ' android:resizeableActivity="true">'
+          if 'android:supportsPictureInPicture=' not in tag:
+              tag = tag[:-1] + ' android:supportsPictureInPicture="true">'
+          m = m[:activity_tag.start()] + tag + m[activity_tag.end():]
           manifest.write_text(m)
           java = """package com.godot.game;
 
