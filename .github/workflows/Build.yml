@@ -438,6 +438,73 @@ jobs:
           print("Adapted original main.gd and keywindow.gd; no original gameplay scripts were replaced.")
           PY
 
+      - name: Enable portrait phone layout and Android Picture-in-Picture
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEMPLATE="$PROJECT_DIR/android/build"
+          MANIFEST="$TEMPLATE/app/AndroidManifest.xml"
+          ACTIVITY="$TEMPLATE/app/src/com/godot/game/GodotApp.java"
+          test -f "$MANIFEST"
+          test -f "$ACTIVITY"
+          python3 - "$MANIFEST" "$ACTIVITY" "$PROJECT_DIR/export_presets.cfg" <<'PY'
+          import sys
+          from pathlib import Path
+          manifest, activity, preset = map(Path, sys.argv[1:])
+          m = manifest.read_text()
+          m = m.replace('android:screenOrientation="landscape"', 'android:screenOrientation="portrait"')
+          m = m.replace('android:resizeableActivity="false"', 'android:resizeableActivity="true"')
+          marker = 'android:resizeableActivity="true"'
+          if marker not in m:
+              raise SystemExit("Could not enable resizable Android activity")
+          m = m.replace(marker, marker + '\\n            android:supportsPictureInPicture="true"', 1)
+          manifest.write_text(m)
+          java = """package com.godot.game;
+
+          import org.godotengine.godot.GodotActivity;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.app.PictureInPictureParams;
+          import android.util.Rational;
+
+          public class GodotApp extends GodotActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  setTheme(R.style.GodotAppMainTheme);
+                  super.onCreate(savedInstanceState);
+              }
+
+              @Override
+              public void onUserLeaveHint() {
+                  super.onUserLeaveHint();
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
+                          .setAspectRatio(new Rational(9, 16));
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                          params.setAutoEnterEnabled(true);
+                      }
+                      try {
+                          enterPictureInPictureMode(params.build());
+                      } catch (IllegalStateException ignored) {
+                          // Android may decline PiP when the activity is not in a valid state.
+                      }
+                  }
+              }
+          }
+          """
+          activity.write_text(java)
+          p = preset.read_text()
+          p = p.replace('screen/orientation=0', 'screen/orientation=1')
+          preset.write_text(p)
+          print("Android activity now supports portrait mode and PiP.")
+          PY
+          echo "----- Patched Android manifest -----"
+          grep -nE 'screenOrientation|resizeableActivity|supportsPictureInPicture' "$MANIFEST"
+          echo "----- PiP activity hooks -----"
+          grep -nE 'onUserLeaveHint|enterPictureInPictureMode|setAutoEnterEnabled' "$ACTIVITY"
+
       - name: Recompile all Android-patched scripts and reload all scenes
         env:
           PROJECT_DIR: ${{ steps.project.outputs.dir }}
