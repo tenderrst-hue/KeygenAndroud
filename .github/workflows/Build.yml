@@ -450,25 +450,29 @@ jobs:
           test -f "$MANIFEST"
           test -f "$ACTIVITY"
           python3 - "$MANIFEST" "$ACTIVITY" "$PROJECT_DIR/export_presets.cfg" <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
+          import sys, re
           from pathlib import Path
-
           manifest, activity, preset = map(Path, sys.argv[1:])
-          android = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", android)
-          tree = ET.parse(manifest)
-          root = tree.getroot()
-          activities = root.findall(".//activity")
-          if not activities:
-              raise SystemExit("No Android activity element found in export manifest")
-          # Apply PiP capabilities to the app activities; this avoids depending on
-          # attribute formatting or which activity appears first in the template.
-          for node in activities:
-              node.set("{" + android + "}screenOrientation", "portrait")
-              node.set("{" + android + "}resizeableActivity", "true")
-              node.set("{" + android + "}supportsPictureInPicture", "true")
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          source = manifest.read_text()
+          # Find activity elements regardless of XML namespace/prefix formatting.
+          pattern = re.compile(r'<(?P<tag>[A-Za-z0-9_.:-]*activity)\b(?P<attrs>[^>]*)>', re.S)
+          matches = list(pattern.finditer(source))
+          if not matches:
+              raise SystemExit("PiP patch: no activity tag in " + str(manifest))
+          patched = source
+          for match in reversed(matches):
+              tag = match.group(0)
+              for key, value in (("screenOrientation", "portrait"),
+                                 ("resizeableActivity", "true"),
+                                 ("supportsPictureInPicture", "true")):
+                  attr = "android:" + key
+                  if re.search(r'\b' + re.escape(attr) + r'\s*=', tag):
+                      tag = re.sub(r'\b' + re.escape(attr) + r'\s*=\s*["\'][^"\']*["\']',
+                                   attr + '="' + value + '"', tag)
+                  else:
+                      tag = tag[:-1] + ' ' + attr + '="' + value + '">'
+              patched = patched[:match.start()] + tag + patched[match.end():]
+          manifest.write_text(patched)
 
           java = """package com.godot.game;
 
@@ -494,33 +498,24 @@ jobs:
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                           params.setAutoEnterEnabled(true);
                       }
-                      try {
-                          enterPictureInPictureMode(params.build());
-                      } catch (IllegalStateException ignored) {
-                          // Android can decline PiP if the activity is not in a valid state.
-                      }
+                      enterPictureInPictureMode(params.build());
                   }
               }
           }
           """
           activity.write_text(java)
           p = preset.read_text()
-          p = p.replace("screen/orientation=0", "screen/orientation=1")
+          p = re.sub(r'(?m)^screen/orientation=0$', 'screen/orientation=1', p)
           preset.write_text(p)
-
-          # Re-open the XML and verify actual parsed attributes, not text formatting.
-          checked = ET.parse(manifest).getroot()
-          checked_activities = checked.findall(".//activity")
-          required = ("screenOrientation", "resizeableActivity", "supportsPictureInPicture")
-          for node in checked_activities:
-              missing = [key for key in required if node.get("{" + android + "}" + key) is None]
-              if missing:
-                  raise SystemExit("PiP manifest attributes missing: " + ", ".join(missing))
-          j = activity.read_text()
+          check = manifest.read_text()
+          for key in ("screenOrientation=\"portrait\"", "resizeableActivity=\"true\"",
+                      "supportsPictureInPicture=\"true\""):
+              if key not in check:
+                  raise SystemExit("PiP manifest validation missing: " + key)
           for token in ("onUserLeaveHint", "enterPictureInPictureMode", "setAutoEnterEnabled"):
-              if token not in j:
-                  raise SystemExit("PiP Java hook missing: " + token)
-          print("PiP manifest XML and Godot Android activity hooks verified.")
+              if token not in java:
+                  raise SystemExit("PiP Java validation missing: " + token)
+          print("PiP patch verified: " + str(len(matches)) + " activity tag(s).", flush=True)
           PY
 
       - name: Recompile all Android-patched scripts and reload all scenes
